@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "controlled-local-file-adapter"
-version = "0.1.0"
+version = "0.2.0"
 description = "Task-scoped, local-only, read-only file inventory and comparison adapter."
 readme = "README.md"
 requires-python = ">=3.11"

@@ -14,12 +14,14 @@
 
 ## v0.2 — controlled task contract
 
-- [ ] Signed or checksummed task-contract file
-- [ ] Root allow-list and expiry
-- [ ] File-count and byte-read limits
-- [ ] Cancellation and resumable hashing
+- [x] Checksummed task-contract file
+- [x] Exact root binding and expiry
+- [x] File-count and byte-read limits
+- [x] Operator cancellation marker
+- [x] Structured audit record and evidence IDs
+- [ ] Digitally signed contracts
+- [ ] Resumable hashing checkpoints
 - [ ] Privacy-preserving path redaction modes
-- [ ] Structured audit log and evidence IDs
 
 ## v0.3 — operator interface
 

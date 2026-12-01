@@ -4,6 +4,8 @@ import csv
 import hashlib
 import json
 import os
+import stat
+import uuid
 from collections import defaultdict
 from dataclasses import asdict, dataclass
 from datetime import datetime, timezone
@@ -16,6 +18,14 @@ SCHEMA_VERSION = "1.0"
 
 class ScopeError(ValueError):
     """Raised when a request would escape the task's declared read-only scope."""
+
+
+class LimitError(ValueError):
+    """Raised before an authorised task limit would be exceeded."""
+
+
+class CancelledError(RuntimeError):
+    """Raised when the operator creates the task cancellation marker."""
 
 
 @dataclass(frozen=True)
@@ -55,15 +65,55 @@ def validate_scope(root: Path, output_dir: Path) -> tuple[Path, Path]:
     return root, output_dir
 
 
-def sha256_file(path: Path, chunk_size: int = 1024 * 1024) -> str:
+def _check_cancel(cancel_path: Path | None) -> None:
+    if cancel_path is not None and cancel_path.exists():
+        raise CancelledError("Task cancelled by operator marker.")
+
+
+def _is_linklike(path: Path) -> bool:
+    if path.is_symlink():
+        return True
+    is_junction = getattr(path, "is_junction", None)
+    return bool(is_junction and is_junction())
+
+
+def sha256_file(
+    path: Path,
+    chunk_size: int = 1024 * 1024,
+    *,
+    cancel_path: Path | None = None,
+    expected_size: int | None = None,
+) -> str:
     digest = hashlib.sha256()
-    with path.open("rb") as stream:
-        while chunk := stream.read(chunk_size):
+    flags = os.O_RDONLY | getattr(os, "O_BINARY", 0) | getattr(os, "O_NOFOLLOW", 0)
+    descriptor = os.open(path, flags)
+    with os.fdopen(descriptor, "rb") as stream:
+        opened = os.fstat(stream.fileno())
+        if not stat.S_ISREG(opened.st_mode):
+            raise OSError("Refusing to hash a non-regular file.")
+        remaining = expected_size
+        while remaining is None or remaining > 0:
+            _check_cancel(cancel_path)
+            read_size = chunk_size if remaining is None else min(chunk_size, remaining)
+            chunk = stream.read(read_size)
+            if not chunk:
+                break
             digest.update(chunk)
+            if remaining is not None:
+                remaining -= len(chunk)
+        if remaining not in (None, 0):
+            raise OSError("File changed size during hashing.")
     return digest.hexdigest()
 
 
-def scan(root: Path, *, hash_files: bool = False) -> tuple[list[FileRecord], list[str]]:
+def scan(
+    root: Path,
+    *,
+    hash_files: bool = False,
+    max_files: int | None = None,
+    max_bytes_read: int | None = None,
+    cancel_path: Path | None = None,
+) -> tuple[list[FileRecord], list[str]]:
     """Inventory one root without following directory symlinks or changing source files."""
     records: list[FileRecord] = []
     warnings: list[str] = []
@@ -72,35 +122,93 @@ def scan(root: Path, *, hash_files: bool = False) -> tuple[list[FileRecord], lis
         warnings.append(f"walk_error: {error}")
 
     for current, dirs, files in os.walk(root, topdown=True, followlinks=False, onerror=onerror):
+        _check_cancel(cancel_path)
         current_path = Path(current)
 
-        symlink_dirs = [name for name in dirs if (current_path / name).is_symlink()]
+        symlink_dirs = [name for name in dirs if _is_linklike(current_path / name)]
         dirs[:] = sorted(name for name in dirs if name not in symlink_dirs)
         for name in sorted(symlink_dirs):
             path = current_path / name
             records.append(
                 FileRecord(path.relative_to(root).as_posix(), "symlink", None, None, "", None)
             )
+            if max_files is not None and len(records) > max_files:
+                raise LimitError("Authorised file-count limit would be exceeded.")
 
         for name in sorted(files):
+            _check_cancel(cancel_path)
             path = current_path / name
             relative = path.relative_to(root).as_posix()
-            if path.is_symlink():
+            if _is_linklike(path):
                 records.append(FileRecord(relative, "symlink", None, None, path.suffix.lower(), None))
+                if max_files is not None and len(records) > max_files:
+                    raise LimitError("Authorised file-count limit would be exceeded.")
                 continue
             try:
                 stat = path.stat()
                 modified = datetime.fromtimestamp(stat.st_mtime, timezone.utc).isoformat().replace(
                     "+00:00", "Z"
                 )
-                digest = sha256_file(path) if hash_files else None
                 records.append(
-                    FileRecord(relative, "file", stat.st_size, modified, path.suffix.lower(), digest)
+                    FileRecord(relative, "file", stat.st_size, modified, path.suffix.lower(), None)
                 )
             except (OSError, PermissionError) as error:
                 records.append(
                     FileRecord(relative, "file", None, None, path.suffix.lower(), None, str(error))
                 )
+            if max_files is not None and len(records) > max_files:
+                raise LimitError("Authorised file-count limit would be exceeded.")
+
+    if hash_files:
+        readable = [record for record in records if record.kind == "file" and record.error is None]
+        planned_bytes = sum(record.size_bytes or 0 for record in readable)
+        if max_bytes_read is not None and planned_bytes > max_bytes_read:
+            raise LimitError("Authorised byte-read limit would be exceeded.")
+
+        hashed: list[FileRecord] = []
+        for record in records:
+            _check_cancel(cancel_path)
+            if record.kind != "file" or record.error is not None:
+                hashed.append(record)
+                continue
+            path = root / Path(record.relative_path)
+            try:
+                if _is_linklike(path):
+                    raise OSError("File became a link during hashing.")
+                digest = sha256_file(
+                    path,
+                    cancel_path=cancel_path,
+                    expected_size=record.size_bytes,
+                )
+                final_stat = path.stat()
+                final_modified = datetime.fromtimestamp(
+                    final_stat.st_mtime, timezone.utc
+                ).isoformat().replace("+00:00", "Z")
+                if final_stat.st_size != record.size_bytes or final_modified != record.modified_utc:
+                    raise OSError("File changed during hashing.")
+                hashed.append(
+                    FileRecord(
+                        record.relative_path,
+                        record.kind,
+                        record.size_bytes,
+                        record.modified_utc,
+                        record.extension,
+                        digest,
+                    )
+                )
+            except (OSError, PermissionError) as error:
+                hashed.append(
+                    FileRecord(
+                        record.relative_path,
+                        record.kind,
+                        record.size_bytes,
+                        record.modified_utc,
+                        record.extension,
+                        None,
+                        str(error),
+                    )
+                )
+        records = hashed
     return records, warnings
 
 
@@ -116,12 +224,22 @@ def duplicate_groups(records: Iterable[FileRecord]) -> list[dict]:
     ]
 
 
-def build_manifest(task_id: str, root: Path, records: list[FileRecord], warnings: list[str]) -> dict:
+def build_manifest(
+    task_id: str,
+    root: Path,
+    records: list[FileRecord],
+    warnings: list[str],
+    *,
+    contract_checksum_sha256: str | None = None,
+    evidence_id: str | None = None,
+) -> dict:
     return {
         "schema_version": SCHEMA_VERSION,
         "tool": "Controlled Local File Adapter",
-        "tool_version": "0.1.0",
+        "tool_version": "0.2.0",
         "task_id": task_id,
+        "evidence_id": evidence_id or f"EV-{uuid.uuid4()}",
+        "contract_checksum_sha256": contract_checksum_sha256,
         "created_utc": utc_now(),
         "source_root_label": root.name,
         "source_root_disclosure": "basename-only",

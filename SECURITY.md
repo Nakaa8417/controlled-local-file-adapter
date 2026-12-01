@@ -2,9 +2,14 @@
 
 ## Current boundary
 
-CLFA v0.1 is local-only and read-only with respect to the selected source. It writes
+CLFA v0.2 is local-only and read-only with respect to the selected source. It writes
 only to the explicitly supplied output directory, which must be outside that source.
 It does not contain networking code or destructive file operations.
+
+An inventory requires a checksummed task contract that binds the task to one exact
+source root, an expiry, permissions, and file/byte limits. The checksum detects edits
+but is not an identity signature. Keep task contracts private because they contain an
+absolute local path.
 
 ## Important limitations
 
@@ -14,6 +19,7 @@ It does not contain networking code or destructive file operations.
   observation, not a filesystem transaction.
 - Permissions, locked files, and transient I/O errors are recorded and require review.
 - This alpha release has not received an independent security audit.
+- Resumable hashing and digitally signed contracts are not yet implemented.
 
 ## Reporting a vulnerability
 
