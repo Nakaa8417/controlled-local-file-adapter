@@ -19,6 +19,8 @@ project documents, user paths, credentials, or cloud connection.
 - Hashing file contents is opt-in with `--hash`.
 - Writes a path-minimised evidence record with a unique evidence ID.
 - Stops when the operator creates a `CANCEL` file in the output directory.
+- Resumes unchanged SHA-256 work from a checksummed, contract-bound checkpoint.
+- Can replace relative paths with stable private tokens for sensitive inventories.
 
 This is an alpha pilot. Use it first on disposable test data and inspect its output
 before using it on an important archive.
@@ -37,7 +39,17 @@ python -m venv .venv
 python -m pip install -e .
 ```
 
-## 1. Create a task contract
+## 1. Optional: create a reusable path-redaction key
+
+Use the same private key for two related contracts when their tokenized manifests
+must be compared. Never publish or commit this key.
+
+```bash
+clfa create-redaction-key \
+  --output "C:\path\to\clfa-private\redaction-key.json"
+```
+
+## 2. Create a task contract
 
 The contract binds one task to one exact local source root. The default validity is
 24 hours. Store the contract outside the source directory because it contains the
@@ -49,14 +61,17 @@ clfa create-contract "C:\path\to\archive" \
   --task-id "ARCHIVE-PILOT-001" \
   --max-files 100000 \
   --max-bytes-read 107374182400 \
+  --path-mode tokenized \
+  --redaction-key "C:\path\to\clfa-private\redaction-key.json" \
   --hash
 ```
 
-Omit `--hash` for metadata-only access. Any change to the JSON invalidates its
-checksum and blocks execution. A checksum detects accidental or unauthorised edits;
-it is not a digital signature.
+Use `--path-mode relative` and omit `--redaction-key` when readable relative paths
+are required. Omit `--hash` for metadata-only access. Any change to the JSON
+invalidates its checksum and blocks execution. A checksum detects accidental or
+unauthorised edits; it is not a digital signature.
 
-## 2. Run the authorised inventory
+## 3. Run or resume the authorised inventory
 
 Choose an output directory **outside** the source being scanned:
 
@@ -70,9 +85,12 @@ Outputs:
 - `manifest.json` for controlled machine comparison
 - `manifest.csv` for review in Excel
 - `audit.json` with the contract checksum, status, evidence ID, and summary
+- `hash-checkpoint.json` when hashing is enabled
 
 To request a safe stop during a run, create an empty file named `CANCEL` in the
-output directory. The source remains unchanged.
+output directory. Remove the marker and repeat the same inventory command to resume.
+Only files whose size and modification time still match the contract-bound checkpoint
+are reused. The source remains unchanged.
 
 ## Compare original and organised manifests
 
@@ -100,7 +118,8 @@ python -m unittest discover -s tests -v
 
 ## Status and roadmap
 
-Version `0.2.0` adds the controlled task-contract layer. Planned work is tracked in
+Version `0.2.1` adds resumable hashing checkpoints and optional tokenized paths to
+the controlled task-contract layer. Planned work is tracked in
 [`ROADMAP.md`](ROADMAP.md). Any future write capability must be developed as a
 separate, disabled-by-default component with explicit approval gates; it is not part
 of this repository's current safety boundary.

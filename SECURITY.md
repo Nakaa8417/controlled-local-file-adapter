@@ -11,6 +11,12 @@ source root, an expiry, permissions, and file/byte limits. The checksum detects 
 but is not an identity signature. Keep task contracts private because they contain an
 absolute local path.
 
+Tokenized path mode uses HMAC-SHA-256 with a reusable 256-bit local key. The key is
+embedded in the private task contract so the inventory can run, but only its
+fingerprint is written to manifests. Never publish contracts or redaction-key files.
+Hash checkpoints are checksummed, bound to one contract checksum, and contain only
+the manifest path identifiers selected by that contract.
+
 ## Important limitations
 
 - A user with access to the output manifest can see relative filenames and metadata.
@@ -19,7 +25,7 @@ absolute local path.
   observation, not a filesystem transaction.
 - Permissions, locked files, and transient I/O errors are recorded and require review.
 - This alpha release has not received an independent security audit.
-- Resumable hashing and digitally signed contracts are not yet implemented.
+- Digitally signed contracts are not yet implemented.
 
 ## Reporting a vulnerability
 

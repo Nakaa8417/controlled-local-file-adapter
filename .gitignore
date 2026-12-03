@@ -8,4 +8,7 @@ dist/
 manifest.json
 manifest.csv
 comparison.json
+task-contract.json
+redaction-key.json
+hash-checkpoint.json
 

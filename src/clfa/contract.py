@@ -2,8 +2,11 @@ from __future__ import annotations
 
 import hashlib
 import json
+import base64
 from datetime import datetime, timezone
 from pathlib import Path
+
+from .privacy import key_fingerprint
 
 
 CONTRACT_SCHEMA_VERSION = "1.0"
@@ -52,6 +55,8 @@ def create_contract(
     hash_files: bool,
     max_files: int,
     max_bytes_read: int,
+    path_mode: str = "relative",
+    redaction_key: bytes | None = None,
 ) -> dict:
     source_root = source_root.expanduser().resolve(strict=True)
     if not source_root.is_dir():
@@ -64,11 +69,17 @@ def create_contract(
         raise ContractError("Contract expiry must be in the future.")
     if max_files < 1 or max_bytes_read < 0:
         raise ContractError("Limits must use max_files >= 1 and max_bytes_read >= 0.")
+    if path_mode not in {"relative", "tokenized"}:
+        raise ContractError("Path mode must be relative or tokenized.")
+    if path_mode == "tokenized" and redaction_key is None:
+        raise ContractError("Tokenized path mode requires a redaction key.")
+    if redaction_key is not None and len(redaction_key) != 32:
+        raise ContractError("Redaction key must contain 32 bytes.")
 
     contract = {
         "schema_version": CONTRACT_SCHEMA_VERSION,
         "tool": "Controlled Local File Adapter",
-        "tool_version": "0.2.0",
+        "tool_version": "0.2.1",
         "task_id": task_id.strip(),
         "created_utc": _iso_utc(_utc_now()),
         "expires_utc": _iso_utc(expires_at),
@@ -84,6 +95,19 @@ def create_contract(
         "limits": {
             "max_files": max_files,
             "max_bytes_read": max_bytes_read,
+        },
+        "path_privacy": {
+            "mode": path_mode,
+            "key_base64": (
+                base64.b64encode(redaction_key).decode("ascii")
+                if path_mode == "tokenized" and redaction_key is not None
+                else None
+            ),
+            "key_fingerprint_sha256": (
+                key_fingerprint(redaction_key)
+                if path_mode == "tokenized" and redaction_key is not None
+                else None
+            ),
         },
     }
     contract["checksum_sha256"] = contract_checksum(contract)
@@ -132,5 +156,24 @@ def load_contract(path: Path, *, now: datetime | None = None) -> dict:
         raise ContractError("Task contract max_files is invalid.")
     if not isinstance(limits.get("max_bytes_read"), int) or limits["max_bytes_read"] < 0:
         raise ContractError("Task contract max_bytes_read is invalid.")
+    contract_redaction_key(contract)
     return contract
+
+
+def contract_redaction_key(contract: dict) -> bytes | None:
+    privacy = contract.get("path_privacy", {})
+    mode = privacy.get("mode")
+    if mode == "relative":
+        if privacy.get("key_base64") is not None or privacy.get("key_fingerprint_sha256") is not None:
+            raise ContractError("Relative path mode must not contain a redaction key.")
+        return None
+    if mode != "tokenized":
+        raise ContractError("Task contract path mode is invalid.")
+    try:
+        key = base64.b64decode(privacy["key_base64"], validate=True)
+    except (KeyError, ValueError) as error:
+        raise ContractError("Task contract redaction key is invalid.") from error
+    if len(key) != 32 or privacy.get("key_fingerprint_sha256") != key_fingerprint(key):
+        raise ContractError("Task contract redaction key fingerprint mismatch.")
+    return key
 

@@ -20,8 +20,8 @@
 - [x] Operator cancellation marker
 - [x] Structured audit record and evidence IDs
 - [ ] Digitally signed contracts
-- [ ] Resumable hashing checkpoints
-- [ ] Privacy-preserving path redaction modes
+- [x] Resumable hashing checkpoints
+- [x] Privacy-preserving tokenized path mode
 
 ## v0.3 — operator interface
 
