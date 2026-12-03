@@ -17,6 +17,12 @@ fingerprint is written to manifests. Never publish contracts or redaction-key fi
 Hash checkpoints are checksummed, bound to one contract checksum, and contain only
 the manifest path identifiers selected by that contract.
 
+The v0.3 interface is a local Tk application. It starts the existing CLI in a local
+child process without a shell and does not add networking. Private keys and contracts
+are stored under the current user's local application configuration directory. A
+Windows launcher is included for double-click use; it does not install dependencies
+or change source files.
+
 ## Important limitations
 
 - A user with access to the output manifest can see relative filenames and metadata.
@@ -26,6 +32,7 @@ the manifest path identifiers selected by that contract.
 - Permissions, locked files, and transient I/O errors are recorded and require review.
 - This alpha release has not received an independent security audit.
 - Digitally signed contracts are not yet implemented.
+- The Windows launcher and Python source are not code-signed installers.
 
 ## Reporting a vulnerability
 

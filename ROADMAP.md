@@ -25,11 +25,14 @@
 
 ## v0.3 — operator interface
 
-- [ ] Small bilingual Arabic/English local interface
-- [ ] Plain-language field help
-- [ ] Copy/paste support and validation
-- [ ] Accessible review of missing, changed, and duplicate files
+- [x] Small bilingual Arabic/English local interface
+- [x] Plain-language operational choices
+- [x] Folder/file pickers and validation
+- [x] Safe-stop control and automatic checkpoint reuse
+- [x] Manifest comparison workflow
+- [ ] Accessible visual review of missing, changed, and duplicate files
 - [ ] Exportable approval package
+- [ ] Signed Windows installer
 
 No copy, move, rename, overwrite, delete, or upload capability is planned inside
 the read-only adapter core.

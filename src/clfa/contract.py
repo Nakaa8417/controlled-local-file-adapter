@@ -79,7 +79,7 @@ def create_contract(
     contract = {
         "schema_version": CONTRACT_SCHEMA_VERSION,
         "tool": "Controlled Local File Adapter",
-        "tool_version": "0.2.1",
+        "tool_version": "0.3.0",
         "task_id": task_id.strip(),
         "created_utc": _iso_utc(_utc_now()),
         "expires_utc": _iso_utc(expires_at),
@@ -118,6 +118,10 @@ def write_contract(contract: dict, path: Path) -> Path:
     path = path.expanduser().resolve(strict=False)
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(contract, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    try:
+        path.chmod(0o600)
+    except OSError:
+        pass
     return path
 
 

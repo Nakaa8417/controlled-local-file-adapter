@@ -339,7 +339,7 @@ def build_manifest(
     return {
         "schema_version": SCHEMA_VERSION,
         "tool": "Controlled Local File Adapter",
-        "tool_version": "0.2.1",
+        "tool_version": "0.3.0",
         "task_id": task_id,
         "evidence_id": evidence_id or f"EV-{uuid.uuid4()}",
         "contract_checksum_sha256": contract_checksum_sha256,

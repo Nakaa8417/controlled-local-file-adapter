@@ -25,6 +25,25 @@ project documents, user paths, credentials, or cloud connection.
 This is an alpha pilot. Use it first on disposable test data and inspect its output
 before using it on an important archive.
 
+## Bilingual local interface (v0.3)
+
+On Windows, double-click `CLFA-GUI.bat`. No command entry is required. The interface
+provides Arabic and English and exposes only the operational choices:
+
+- source folder;
+- results folder;
+- task name;
+- fast metadata inventory or thorough duplicate scan;
+- readable or hidden path names;
+- safe start and stop;
+- comparison of two generated manifests.
+
+The interface automatically creates and reuses private local contracts and path keys
+under the current user's application configuration directory. They are never placed
+inside the source archive. A stopped thorough scan resumes when the same source,
+results folder, privacy choice, and scan type are selected again while its seven-day
+contract remains valid.
+
 ## Requirements
 
 - Python 3.11 or newer
@@ -118,8 +137,8 @@ python -m unittest discover -s tests -v
 
 ## Status and roadmap
 
-Version `0.2.1` adds resumable hashing checkpoints and optional tokenized paths to
-the controlled task-contract layer. Planned work is tracked in
+Version `0.3.0` adds the bilingual local operator interface on top of the resumable,
+privacy-preserving controlled task layer. Planned work is tracked in
 [`ROADMAP.md`](ROADMAP.md). Any future write capability must be developed as a
 separate, disabled-by-default component with explicit approval gates; it is not part
 of this repository's current safety boundary.
