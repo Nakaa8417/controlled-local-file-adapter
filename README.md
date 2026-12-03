@@ -46,7 +46,7 @@ contract remains valid.
 
 ## Requirements
 
-- Python 3.11 or newer
+- Python 3.10 or newer
 - No third-party runtime dependencies
 
 ## Install for development
@@ -137,7 +137,7 @@ python -m unittest discover -s tests -v
 
 ## Status and roadmap
 
-Version `0.3.0` adds the bilingual local operator interface on top of the resumable,
+Version `0.3.1` adds the bilingual local operator interface on top of the resumable,
 privacy-preserving controlled task layer. Planned work is tracked in
 [`ROADMAP.md`](ROADMAP.md). Any future write capability must be developed as a
 separate, disabled-by-default component with explicit approval gates; it is not part

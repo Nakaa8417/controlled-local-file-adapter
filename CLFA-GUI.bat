@@ -12,7 +12,7 @@ if %errorlevel%==0 (
 
 if errorlevel 1 (
   echo.
-  echo CLFA could not start. Python 3.11 or newer is required.
+  echo CLFA could not start. Python 3.10 or newer is required.
   pause
 )
 endlocal

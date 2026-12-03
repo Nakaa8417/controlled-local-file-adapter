@@ -79,7 +79,7 @@ def create_contract(
     contract = {
         "schema_version": CONTRACT_SCHEMA_VERSION,
         "tool": "Controlled Local File Adapter",
-        "tool_version": "0.3.0",
+        "tool_version": "0.3.1",
         "task_id": task_id.strip(),
         "created_utc": _iso_utc(_utc_now()),
         "expires_utc": _iso_utc(expires_at),
